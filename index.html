@@ -5,43 +5,66 @@
 <meta name="google" content="notranslate">
 <title>QUINCA PRO</title>
 <style>
-:root{--bg:#f4f6fb;--card:#fff;--ink:#0b1b35;--blue:#1557b0}
-@media (prefers-color-scheme:dark){:root{--bg:#081226;--card:#101f3d;--ink:#eef3fc;--blue:#3b7ddd}}
+:root{--bg:#f4f6fb;--card:#fff;--ink:#0b1b35;--blue:#1557b0;--red:#c62828}
+@media (prefers-color-scheme:dark){:root{--bg:#081226;--card:#101f3d;--ink:#eef3fc;--blue:#3b7ddd;--red:#ff8a80}}
 *{box-sizing:border-box}body{margin:0;font-family:system-ui,sans-serif;background:var(--bg);color:var(--ink)}
 header{background:#0b1b35;color:#fff;padding:16px;font-weight:700;font-size:20px}
-main{max-width:26rem;margin:auto;padding:12px}
-section{background:var(--card);border-radius:12px;padding:16px;margin-bottom:12px}
-h2{margin:0 0 8px;font-size:17px}
+main{max-width:26rem;margin:auto;padding:12px 12px 90px}
+section,details{background:var(--card);border-radius:12px;padding:14px;margin-bottom:12px}
+h2,summary{margin:0 0 6px;font-size:17px;font-weight:700}
 input,select,button{width:100%;font-size:16px;padding:12px;margin:5px 0;border-radius:8px;border:1px solid #8a97ad}
 button{background:var(--blue);color:#fff;border:0;font-weight:600}
+nav{position:fixed;bottom:0;left:0;right:0;display:flex;gap:8px;padding:6px 10px;background:#0b1b35}
+.low{color:var(--red);font-weight:700}
 #msg{min-height:1.4em;overflow-wrap:anywhere;user-select:all}
-[hidden]{display:none}
+[hidden]{display:none!important}
 </style>
 </head>
 <body>
 <header>QUINCA PRO</header>
 <main>
 <p id="msg" role="status"></p>
-<section id="auth">
-  <h2>Mon compte</h2>
+<section id="auth"><h2>Mon compte</h2>
   <form id="login">
     <input name="email" type="email" placeholder="E-mail" required>
     <input name="password" type="password" placeholder="Mot de passe (6 caractères minimum)" minlength="6" required>
-    <button value="in">Se connecter</button>
-    <button value="up">Créer un compte</button>
-  </form>
-</section>
+    <button value="in">Se connecter</button><button value="up">Créer un compte</button>
+  </form></section>
 <div id="app" hidden>
   <section id="mine"><h2>Mon entreprise</h2><select id="orgs"></select></section>
-  <section id="invite"><h2>Inviter un collaborateur</h2>
-    <form><input name="email" type="email" placeholder="Son e-mail" required>
-    <select name="role"><option value="CASHIER">Caissier</option><option value="MANAGER">Gérant</option></select>
-    <button>Créer le code</button></form></section>
-  <section id="create"><h2>Nouvelle quincaillerie</h2>
-    <form><input name="name" placeholder="Nom" required><button>Créer</button></form></section>
-  <section id="join"><h2>Rejoindre avec un code</h2>
-    <form><input name="token" placeholder="Code d’invitation" required><button>Rejoindre</button></form></section>
-  <button id="out">Se déconnecter</button>
+
+  <div id="home">
+    <section><h2>Résumé</h2><p id="summary"></p></section>
+    <details id="invite"><summary>Inviter un collaborateur</summary>
+      <form id="fInvite"><input name="email" type="email" placeholder="Son e-mail" required>
+      <select name="role"><option value="CASHIER">Caissier</option><option value="MANAGER">Gérant</option></select>
+      <button>Créer le code</button></form></details>
+    <details id="create"><summary>Nouvelle quincaillerie</summary>
+      <form id="fCreate"><input name="name" placeholder="Nom" required><button>Créer</button></form></details>
+    <details><summary>Rejoindre avec un code</summary>
+      <form id="fJoin"><input name="token" placeholder="Code d’invitation" required><button>Rejoindre</button></form></details>
+    <button id="out">Se déconnecter</button>
+  </div>
+
+  <div id="stock" hidden>
+    <details class="edit"><summary>Ajouter un produit</summary>
+      <form id="fProduct"><input name="name" placeholder="Nom (ex. Ciment 50 kg)" required>
+      <select name="unit" id="units"></select>
+      <input name="price" type="number" min="0" step="1" placeholder="Prix de vente (F CFA)" required>
+      <input name="min" type="number" min="0" step="any" placeholder="Alerte si stock inférieur ou égal à" required>
+      <button>Ajouter</button></form></details>
+    <details class="edit"><summary>Entrée de marchandise</summary>
+      <form id="fEntry"><select name="product" id="pick" required></select>
+      <input name="qty" type="number" min="0.001" step="any" placeholder="Quantité reçue" required>
+      <input name="cost" type="number" min="0" step="any" placeholder="Prix d’achat d’une unité" required>
+      <button>Enregistrer l’entrée</button></form></details>
+    <details class="edit"><summary>Corriger un prix</summary>
+      <form id="fPrice"><select name="product" id="pick2" required></select>
+      <input name="price" type="number" min="0" step="1" placeholder="Nouveau prix de vente" required>
+      <button>Modifier le prix</button></form></details>
+    <section><h2>Mes produits</h2><input id="search" type="search" placeholder="Rechercher…"><div id="list"></div></section>
+  </div>
+  <nav><button data-tab="home">Accueil</button><button data-tab="stock">Produits</button></nav>
 </div>
 </main>
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.45.4/dist/umd/supabase.js"></script>
@@ -51,50 +74,98 @@ const say = t => { $('msg').textContent = t; scrollTo(0, 0) }
 if (!window.supabase) say('Connexion impossible. Vérifiez Internet puis rechargez la page.')
 const db = window.supabase.createClient('https://ygnmbmwusgaohpnalspu.supabase.co', 'sb_publishable_AQec1v2gZ5pdpqzk9yJ38Q_Ejc_m7FL')
 const names = { OWNER: 'Propriétaire', MANAGER: 'Gérant', CASHIER: 'Caissier' }
-let user = null, list = []
+const num = n => Number(n).toLocaleString('fr-FR')
+let user = null, orgs = [], products = [], entryId = crypto.randomUUID()
 
-function showRole() {
-  const o = list.find(o => o.organization_id === $('orgs').value)
-  $('invite').hidden = !o || o.roles.code !== 'OWNER'
-}
-async function load() {
-  const { data, error } = await db.from('memberships').select('organization_id, organizations(name), roles(code)').eq('user_id', user).eq('active', true)
-  if (error) return say(error.message)
-  list = data.filter(o => o.organizations)
-  $('orgs').replaceChildren(...list.map(o => new Option(o.organizations.name + ' (' + names[o.roles.code] + ')', o.organization_id)))
-  $('mine').hidden = !list.length
-  showRole()
-}
-async function rpc(fn, args) {
-  const { data, error } = await db.rpc(fn, args)
+async function run(query) {
+  const { data, error } = await query
   if (error) throw error
   return data
 }
-function on(form, action) {
+function fill(select, rows) {
+  select.replaceChildren(...rows.map(r => new Option(r.name, r.id)))
+}
+function draw() {
+  const word = $('search').value.toLowerCase()
+  $('list').replaceChildren(...products.filter(p => p.name.toLowerCase().includes(word)).map(p => {
+    const line = document.createElement('p')
+    line.textContent = p.name + ' — ' + num(p.sale_price) + ' F — stock : ' + num(p.qty) + ' ' + p.units.name
+    if (p.qty <= p.min_stock) line.className = 'low'
+    return line
+  }))
+  if (!products.length) $('list').textContent = 'Aucun produit pour le moment.'
+}
+async function loadStock() {
+  const org = $('orgs').value
+  const role = orgs.find(o => o.organization_id === org)?.roles.code
+  $('invite').hidden = role !== 'OWNER'
+  document.querySelectorAll('.edit').forEach(e => e.hidden = !role || role === 'CASHIER')
+  products = []; draw(); $('summary').textContent = ''
+  if (!org) return
+  const [rows, balances, units] = await Promise.all([
+    run(db.from('products').select('id,name,sale_price,min_stock,units(name)').eq('organization_id', org).is('archived_at', null).order('name')),
+    run(db.from('stock_balances').select('product_id,quantity').eq('organization_id', org)),
+    run(db.from('units').select('id,name').eq('organization_id', org).order('name'))
+  ])
+  if (org !== $('orgs').value) return
+  products = rows.map(p => ({ ...p, qty: balances.filter(b => b.product_id === p.id).reduce((s, b) => s + Number(b.quantity), 0) }))
+  fill($('units'), units); fill($('pick'), products); fill($('pick2'), products)
+  $('summary').textContent = products.length + ' produit(s), dont ' + products.filter(p => p.qty <= p.min_stock).length + ' en alerte de stock.'
+  draw()
+}
+async function load() {
+  const data = await run(db.from('memberships').select('organization_id, organizations(name), roles(code)').eq('user_id', user).eq('active', true))
+  orgs = data.filter(o => o.organizations)
+  $('orgs').replaceChildren(...orgs.map(o => new Option(o.organizations.name + ' (' + names[o.roles.code] + ')', o.organization_id)))
+  $('mine').hidden = !orgs.length
+  await loadStock()
+}
+function on(id, action) {
+  const form = $(id)
   form.addEventListener('submit', async e => {
     e.preventDefault()
     const values = Object.fromEntries(new FormData(form))
     const buttons = form.querySelectorAll('button')
     buttons.forEach(b => b.disabled = true)
     say('Patientez…')
-    try { say(await action(values, e.submitter) || '') }
-    catch (err) { say('Erreur : ' + err.message) }
+    try {
+      say(await action(values, e.submitter) || '')
+      if (id !== 'login') form.reset()
+    } catch (err) { say('Erreur : ' + err.message) }
     buttons.forEach(b => b.disabled = false)
   })
 }
-on($('login'), async (v, button) => {
+on('login', async (v, button) => {
+  const c = { email: v.email, password: v.password }
   if (button && button.value === 'up') {
-    const { data, error } = await db.auth.signUp({ email: v.email, password: v.password, options: { emailRedirectTo: location.href.split('#')[0] } })
-    if (error) throw error
+    const data = (await run(db.auth.signUp({ ...c, options: { emailRedirectTo: location.href.split(/[?#]/)[0] } })))
     return data.session ? 'Compte créé.' : 'Ouvrez l’e-mail reçu pour confirmer votre compte.'
   }
-  const { error } = await db.auth.signInWithPassword(v)
-  if (error) throw error
+  await run(db.auth.signInWithPassword(c))
 })
-on($('create').querySelector('form'), async v => { await rpc('create_organization', { p_name: v.name }); await load(); return 'Entreprise créée.' })
-on($('join').querySelector('form'), async v => { await rpc('accept_invitation', { p_token: v.token.trim() }); await load(); return 'Bienvenue !' })
-on($('invite').querySelector('form'), async v => 'Code à envoyer : ' + await rpc('invite_member', { p_org: $('orgs').value, p_email: v.email, p_role: v.role }))
-$('orgs').onchange = showRole
+on('fCreate', async v => { await run(db.rpc('create_organization', { p_name: v.name })); await load(); return 'Entreprise créée.' })
+on('fJoin', async v => { await run(db.rpc('accept_invitation', { p_token: v.token.trim() })); await load(); return 'Bienvenue !' })
+on('fInvite', async v => 'Code à envoyer : ' + await run(db.rpc('invite_member', { p_org: $('orgs').value, p_email: v.email, p_role: v.role })))
+on('fProduct', async v => {
+  await run(db.from('products').insert({ organization_id: $('orgs').value, name: v.name.trim(), unit_id: v.unit, sale_price: v.price, min_stock: v.min }))
+  await loadStock(); return 'Produit ajouté.'
+})
+on('fEntry', async v => {
+  await run(db.rpc('add_stock', { p_id: entryId, p_org: $('orgs').value, p_product: v.product, p_qty: v.qty, p_cost: v.cost }))
+  entryId = crypto.randomUUID()
+  await loadStock(); return 'Stock mis à jour.'
+})
+on('fPrice', async v => {
+  await run(db.from('products').update({ sale_price: v.price }).eq('id', v.product))
+  await loadStock(); return 'Prix modifié.'
+})
+$('orgs').onchange = () => loadStock().catch(e => say(e.message))
+$('search').oninput = draw
+document.querySelectorAll('[data-tab]').forEach(b => b.onclick = () => {
+  $('home').hidden = b.dataset.tab !== 'home'
+  $('stock').hidden = b.dataset.tab !== 'stock'
+  say('')
+})
 $('out').onclick = () => db.auth.signOut()
 db.auth.onAuthStateChange((event, session) => {
   const id = session ? session.user.id : null
@@ -103,7 +174,7 @@ db.auth.onAuthStateChange((event, session) => {
   if (id !== user) {
     user = id
     say('')
-    if (id) setTimeout(load, 0)
+    if (id) setTimeout(() => load().catch(e => say(e.message)), 0)
   }
 })
 </script>
