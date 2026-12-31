@@ -1,0 +1,111 @@
+<!doctype html>
+<html lang="fr" translate="no">
+<head>
+<meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<meta name="google" content="notranslate">
+<title>QUINCA PRO</title>
+<style>
+:root{--bg:#f4f6fb;--card:#fff;--ink:#0b1b35;--blue:#1557b0}
+@media (prefers-color-scheme:dark){:root{--bg:#081226;--card:#101f3d;--ink:#eef3fc;--blue:#3b7ddd}}
+*{box-sizing:border-box}body{margin:0;font-family:system-ui,sans-serif;background:var(--bg);color:var(--ink)}
+header{background:#0b1b35;color:#fff;padding:16px;font-weight:700;font-size:20px}
+main{max-width:26rem;margin:auto;padding:12px}
+section{background:var(--card);border-radius:12px;padding:16px;margin-bottom:12px}
+h2{margin:0 0 8px;font-size:17px}
+input,select,button{width:100%;font-size:16px;padding:12px;margin:5px 0;border-radius:8px;border:1px solid #8a97ad}
+button{background:var(--blue);color:#fff;border:0;font-weight:600}
+#msg{min-height:1.4em;overflow-wrap:anywhere;user-select:all}
+[hidden]{display:none}
+</style>
+</head>
+<body>
+<header>QUINCA PRO</header>
+<main>
+<p id="msg" role="status"></p>
+<section id="auth">
+  <h2>Mon compte</h2>
+  <form id="login">
+    <input name="email" type="email" placeholder="E-mail" required>
+    <input name="password" type="password" placeholder="Mot de passe (6 caractères minimum)" minlength="6" required>
+    <button value="in">Se connecter</button>
+    <button value="up">Créer un compte</button>
+  </form>
+</section>
+<div id="app" hidden>
+  <section id="mine"><h2>Mon entreprise</h2><select id="orgs"></select></section>
+  <section id="invite"><h2>Inviter un collaborateur</h2>
+    <form><input name="email" type="email" placeholder="Son e-mail" required>
+    <select name="role"><option value="CASHIER">Caissier</option><option value="MANAGER">Gérant</option></select>
+    <button>Créer le code</button></form></section>
+  <section id="create"><h2>Nouvelle quincaillerie</h2>
+    <form><input name="name" placeholder="Nom" required><button>Créer</button></form></section>
+  <section id="join"><h2>Rejoindre avec un code</h2>
+    <form><input name="token" placeholder="Code d’invitation" required><button>Rejoindre</button></form></section>
+  <button id="out">Se déconnecter</button>
+</div>
+</main>
+<script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.45.4/dist/umd/supabase.js"></script>
+<script>
+const $ = id => document.getElementById(id)
+const say = t => { $('msg').textContent = t; scrollTo(0, 0) }
+if (!window.supabase) say('Connexion impossible. Vérifiez Internet puis rechargez la page.')
+const db = window.supabase.createClient('https://ygnmbmwusgaohpnalspu.supabase.co', 'sb_publishable_AQec1v2gZ5pdpqzk9yJ38Q_Ejc_m7FL')
+const names = { OWNER: 'Propriétaire', MANAGER: 'Gérant', CASHIER: 'Caissier' }
+let user = null, list = []
+
+function showRole() {
+  const o = list.find(o => o.organization_id === $('orgs').value)
+  $('invite').hidden = !o || o.roles.code !== 'OWNER'
+}
+async function load() {
+  const { data, error } = await db.from('memberships').select('organization_id, organizations(name), roles(code)').eq('user_id', user).eq('active', true)
+  if (error) return say(error.message)
+  list = data.filter(o => o.organizations)
+  $('orgs').replaceChildren(...list.map(o => new Option(o.organizations.name + ' (' + names[o.roles.code] + ')', o.organization_id)))
+  $('mine').hidden = !list.length
+  showRole()
+}
+async function rpc(fn, args) {
+  const { data, error } = await db.rpc(fn, args)
+  if (error) throw error
+  return data
+}
+function on(form, action) {
+  form.addEventListener('submit', async e => {
+    e.preventDefault()
+    const values = Object.fromEntries(new FormData(form))
+    const buttons = form.querySelectorAll('button')
+    buttons.forEach(b => b.disabled = true)
+    say('Patientez…')
+    try { say(await action(values, e.submitter) || '') }
+    catch (err) { say('Erreur : ' + err.message) }
+    buttons.forEach(b => b.disabled = false)
+  })
+}
+on($('login'), async (v, button) => {
+  if (button && button.value === 'up') {
+    const { data, error } = await db.auth.signUp({ email: v.email, password: v.password, options: { emailRedirectTo: location.href.split('#')[0] } })
+    if (error) throw error
+    return data.session ? 'Compte créé.' : 'Ouvrez l’e-mail reçu pour confirmer votre compte.'
+  }
+  const { error } = await db.auth.signInWithPassword(v)
+  if (error) throw error
+})
+on($('create').querySelector('form'), async v => { await rpc('create_organization', { p_name: v.name }); await load(); return 'Entreprise créée.' })
+on($('join').querySelector('form'), async v => { await rpc('accept_invitation', { p_token: v.token.trim() }); await load(); return 'Bienvenue !' })
+on($('invite').querySelector('form'), async v => 'Code à envoyer : ' + await rpc('invite_member', { p_org: $('orgs').value, p_email: v.email, p_role: v.role }))
+$('orgs').onchange = showRole
+$('out').onclick = () => db.auth.signOut()
+db.auth.onAuthStateChange((event, session) => {
+  const id = session ? session.user.id : null
+  $('auth').hidden = !!id
+  $('app').hidden = !id
+  if (id !== user) {
+    user = id
+    say('')
+    if (id) setTimeout(load, 0)
+  }
+})
+</script>
+</body>
+</html>
